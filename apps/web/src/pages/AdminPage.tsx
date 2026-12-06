@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { allocationApi } from '../api/allocation.js';
 import { FormField, StatusBadge } from '../components/Primitives.js';
 import { VirtualList } from '../components/VirtualList.js';
@@ -10,8 +10,17 @@ export default function AdminPage() {
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 200);
 
+  const candidatesQuery = useQuery({
+    queryKey: ['admin-candidates'],
+    queryFn: () => allocationApi.listCandidates(),
+    staleTime: 5_000,
+  });
+
   const allocMutation = useMutation({
     mutationFn: () => allocationApi.runAllocation(2000),
+    onSuccess: () => {
+      void candidatesQuery.refetch();
+    },
   });
 
   const bulkAdmitMutation = useMutation({
@@ -95,6 +104,33 @@ export default function AdminPage() {
             {cancelMutation.data.reallocatedCount}
           </p>
         )}
+      </section>
+
+      <section className="card">
+        <h3>
+          Candidates ({candidatesQuery.data?.total ?? 0} Total |{' '}
+          {candidatesQuery.data?.allocated ?? 0} Allocated)
+        </h3>
+        <VirtualList
+          height={200}
+          items={candidatesQuery.data?.items ?? []}
+          renderItem={(cand) => (
+            <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+              <span>
+                <code>{cand.id}</code> ({cand.pref_district_1})
+                {cand.needs_ground_floor ? ' [GF]' : ''}
+                {cand.needs_scribe ? ' [Scribe]' : ''}
+              </span>
+              <StatusBadge
+                status={
+                  cand.allocation_status === 'ALLOCATED'
+                    ? `ALLOCATED (Seat ${cand.seat_number})`
+                    : 'UNALLOCATED'
+                }
+              />
+            </div>
+          )}
+        />
       </section>
 
       <section className="card">

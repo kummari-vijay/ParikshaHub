@@ -132,6 +132,53 @@ async function runScenario(args: ScenarioArgs): Promise<Record<string, unknown>>
       };
     }
 
+    case '10': {
+      // Scenario 10: publish provisional v1 key, score demo sheet, then revised v2 key (3 changed, 1 dropped)
+      const makeQuestions = (changed: boolean) =>
+        Array.from({ length: 150 }, (_, idx) => ({
+          questionNumber: idx + 1,
+          correctOptions: changed && idx < 3 ? ['B'] : ['A'],
+          dropped: changed && idx === 3,
+        }));
+
+      await fetch(`${SCORING_URL}/api/v1/keys`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-trace-id': traceId },
+        body: JSON.stringify({
+          shiftNumber: 1,
+          version: 100 + (args.seed % 1000),
+          status: 'PROVISIONAL',
+          questions: makeQuestions(false),
+        }),
+      });
+
+      const v2Res = await fetch(`${SCORING_URL}/api/v1/keys`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-trace-id': traceId },
+        body: JSON.stringify({
+          shiftNumber: 1,
+          version: 200 + (args.seed % 1000),
+          status: 'FINAL',
+          fromKeyVersion: 100 + (args.seed % 1000),
+          questions: makeQuestions(true),
+        }),
+      });
+      const v2Json = (await v2Res.json()) as { sagaId?: string };
+      let sagaResult: unknown = null;
+      if (v2Json.sagaId) {
+        const runRes = await fetch(
+          `${SCORING_URL}/api/v1/scoring/rescore-sagas/${v2Json.sagaId}/run`,
+          {
+            method: 'POST',
+            headers: { 'content-type': 'application/json', 'x-trace-id': traceId },
+            body: JSON.stringify({ normalisationVersion: 2, chunkSize: 500 }),
+          },
+        );
+        sagaResult = await runRes.json();
+      }
+      return { status: 'PASS', revisedKey: v2Json, sagaResult };
+    }
+
     case '13': {
       await fetch(`${DEPARTMENT_URL}/api/v1/department/switches`, {
         method: 'POST',

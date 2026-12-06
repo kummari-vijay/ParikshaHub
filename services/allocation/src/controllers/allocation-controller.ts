@@ -36,4 +36,13 @@ export class AllocationController {
       next(err);
     }
   };
+
+  listCandidates = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.service.listCandidatesSummary();
+      res.status(200).json(result);
+    } catch (err) {
+      next(err);
+    }
+  };
 }

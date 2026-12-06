@@ -238,4 +238,8 @@ export class AllocationService {
     });
     await insertOutboxEvent(tx, ALLOCATION_STREAM, env, this.clock);
   }
+
+  async listCandidatesSummary() {
+    return this.repo.withTransaction((tx) => this.repo.listCandidatesSummary(tx));
+  }
 }

@@ -1,6 +1,23 @@
 import { apiRequest } from './client.js';
 
+export interface CandidateSummaryItem {
+  id: string;
+  pref_district_1: string;
+  needs_ground_floor: boolean;
+  needs_scribe: boolean;
+  fee_confirmed: boolean;
+  allocation_status: string | null;
+  seat_number: number | null;
+}
+
 export const allocationApi = {
+  listCandidates() {
+    return apiRequest<{ total: number; allocated: number; items: CandidateSummaryItem[] }>(
+      'allocation',
+      '/api/v1/candidates',
+    );
+  },
+
   runAllocation(chunkSize = 2000) {
     return apiRequest<{ runId: string; allocated: number; unallocated: number }>(
       'allocation',
