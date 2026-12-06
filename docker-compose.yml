@@ -56,7 +56,7 @@ services:
       MINIO_BUCKET_ADMIT_CARDS: ${MINIO_BUCKET_ADMIT_CARDS:-admit-cards}
       MINIO_BUCKET_SCANS: ${MINIO_BUCKET_SCANS:-answer-sheets}
       MINIO_BUCKET_PHOTOS: ${MINIO_BUCKET_PHOTOS:-candidate-photos}
-    command: ["pnpm", "--filter", "@parikshahub/allocation-service", "exec", "node", "/app/scripts/init-minio.mjs"]
+    command: ["node", "services/allocation/init-minio.mjs"]
     restart: "no"
 
   migrate:
