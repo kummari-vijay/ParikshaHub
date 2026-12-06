@@ -1,0 +1,358 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pariksha}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pariksha_dev_only}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init-dbs.sql:/docker-entrypoint-initdb.d/init-dbs.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pariksha}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY:-pariksha_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY:-pariksha_minio_secret_dev}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  minio-bucket-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set local http://minio:9000 ${MINIO_ACCESS_KEY:-pariksha_minio} ${MINIO_SECRET_KEY:-pariksha_minio_secret_dev};
+      mc mb --ignore-existing local/${MINIO_BUCKET_ADMIT_CARDS:-admit-cards};
+      mc mb --ignore-existing local/${MINIO_BUCKET_SCANS:-answer-sheets};
+      mc mb --ignore-existing local/${MINIO_BUCKET_PHOTOS:-candidate-photos};
+      exit 0;
+      "
+    restart: "no"
+
+  migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio-bucket-init:
+        condition: service_completed_successfully
+    environment:
+      PAYMENTS_DATABASE_URL: ${PAYMENTS_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/payments_db}
+      ALLOCATION_DATABASE_URL: ${ALLOCATION_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/allocation_db}
+      SCORING_DATABASE_URL: ${SCORING_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/scoring_db}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command: >
+      /bin/sh -c "
+      pnpm --filter @parikshahub/payments-service migrate &&
+      pnpm --filter @parikshahub/allocation-service migrate &&
+      pnpm --filter @parikshahub/scoring-service migrate
+      "
+    restart: "no"
+
+  payments-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      PAYMENTS_PORT: 3001
+      PAYMENTS_DATABASE_URL: ${PAYMENTS_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/payments_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "3001:3001"
+    command: ["pnpm", "--filter", "@parikshahub/payments-service", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  allocation-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      ALLOCATION_PORT: 3002
+      ALLOCATION_DATABASE_URL: ${ALLOCATION_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/allocation_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "3002:3002"
+    command: ["pnpm", "--filter", "@parikshahub/allocation-service", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  scoring-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      payments-service:
+        condition: service_healthy
+      allocation-service:
+        condition: service_healthy
+    environment:
+      SCORING_PORT: 3003
+      SCORING_DATABASE_URL: ${SCORING_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/scoring_db}
+      PAYMENTS_SERVICE_URL: http://payments-service:3001
+      ALLOCATION_SERVICE_URL: http://allocation-service:3002
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    ports:
+      - "3003:3003"
+    command: ["pnpm", "--filter", "@parikshahub/scoring-service", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3003/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  admit-card-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      WORKER_HEALTH_PORT: 3101
+      ALLOCATION_DATABASE_URL: ${ALLOCATION_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/allocation_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command: ["pnpm", "--filter", "@parikshahub/allocation-service", "worker:admit-card"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3101/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  scan-ingest-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      WORKER_HEALTH_PORT: 3102
+      SCORING_DATABASE_URL: ${SCORING_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/scoring_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      MINIO_ENDPOINT: ${MINIO_ENDPOINT:-http://minio:9000}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command: ["pnpm", "--filter", "@parikshahub/scoring-service", "worker:scan-ingest"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3102/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  scoring-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      WORKER_HEALTH_PORT: 3103
+      SCORING_DATABASE_URL: ${SCORING_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/scoring_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command: ["pnpm", "--filter", "@parikshahub/scoring-service", "worker:scoring"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3103/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  notification-worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    environment:
+      WORKER_HEALTH_PORT: 3104
+      SCORING_DATABASE_URL: ${SCORING_DATABASE_URL:-postgresql://pariksha:pariksha_dev_only@postgres:5432/scoring_db}
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    command: ["pnpm", "--filter", "@parikshahub/scoring-service", "worker:notification"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3104/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  payment-gateway-sim:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    environment:
+      PAYMENT_GATEWAY_PORT: 4001
+    ports:
+      - "4001:4001"
+    command: ["pnpm", "--filter", "@parikshahub/payment-gateway-sim", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4001/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  sms-vendor-sim:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    environment:
+      SMS_VENDOR_PORT: 4002
+    ports:
+      - "4002:4002"
+    command: ["pnpm", "--filter", "@parikshahub/sms-vendor-sim", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4002/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  whatsapp-vendor-sim:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    environment:
+      WHATSAPP_VENDOR_PORT: 4003
+    ports:
+      - "4003:4003"
+    command: ["pnpm", "--filter", "@parikshahub/whatsapp-vendor-sim", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4003/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  scan-hub-sim:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    environment:
+      SCAN_HUB_PORT: 4004
+    ports:
+      - "4004:4004"
+    command: ["pnpm", "--filter", "@parikshahub/scan-hub-sim", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4004/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  department-sim:
+    build:
+      context: .
+      dockerfile: Dockerfile.node
+    environment:
+      DEPARTMENT_PORT: 4005
+    ports:
+      - "4005:4005"
+    command: ["pnpm", "--filter", "@parikshahub/department-sim", "start"]
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4005/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    depends_on:
+      payments-service:
+        condition: service_healthy
+      allocation-service:
+        condition: service_healthy
+      scoring-service:
+        condition: service_healthy
+    ports:
+      - "5173:5173"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:5173/ready').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  miniodata:

@@ -1,0 +1,32 @@
+FROM node:22-alpine AS base
+RUN corepack enable && corepack prepare pnpm@9.15.0 --activate
+WORKDIR /app
+
+COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages/shared/package.json packages/shared/
+COPY services/payments/package.json services/payments/
+COPY services/allocation/package.json services/allocation/
+COPY services/scoring/package.json services/scoring/
+COPY simulators/payment-gateway/package.json simulators/payment-gateway/
+COPY simulators/sms-vendor/package.json simulators/sms-vendor/
+COPY simulators/whatsapp-vendor/package.json simulators/whatsapp-vendor/
+COPY simulators/scan-hub/package.json simulators/scan-hub/
+COPY simulators/department/package.json simulators/department/
+
+RUN pnpm install --frozen-lockfile=false
+
+COPY packages/ packages/
+COPY services/ services/
+COPY simulators/ simulators/
+COPY scenarios/ scenarios/
+COPY tests/ tests/
+
+RUN pnpm --filter @parikshahub/shared build && \
+    pnpm --filter @parikshahub/payments-service build && \
+    pnpm --filter @parikshahub/allocation-service build && \
+    pnpm --filter @parikshahub/scoring-service build && \
+    pnpm --filter @parikshahub/payment-gateway-sim build && \
+    pnpm --filter @parikshahub/sms-vendor-sim build && \
+    pnpm --filter @parikshahub/whatsapp-vendor-sim build && \
+    pnpm --filter @parikshahub/scan-hub-sim build && \
+    pnpm --filter @parikshahub/department-sim build

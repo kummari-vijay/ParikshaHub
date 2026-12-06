@@ -1,0 +1,25 @@
+{
+  "name": "@parikshahub/allocation-service",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "start": "node dist/server.js",
+    "migrate": "node dist/migrate.js",
+    "worker:admit-card": "node dist/workers/admit-card-worker.js",
+    "dev": "tsx watch src/server.ts"
+  },
+  "dependencies": {
+    "@parikshahub/shared": "workspace:*",
+    "drizzle-orm": "^0.36.4",
+    "express": "^4.21.1",
+    "pg": "^8.13.1",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.0",
+    "@types/pg": "^8.11.10"
+  }
+}
