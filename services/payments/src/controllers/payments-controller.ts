@@ -60,6 +60,20 @@ export class PaymentsController {
     }
   };
 
+  applicantExamFeeStatus = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
+    try {
+      const applicantId = String(req.params['applicantId'] ?? '');
+      const payment = await this.service.getExamFeeStatusForApplicant(applicantId);
+      res.status(200).json({ payment });
+    } catch (err) {
+      next(err);
+    }
+  };
+
   fileObjection = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const body = parseWithZod(FileObjectionSchema, req.body);

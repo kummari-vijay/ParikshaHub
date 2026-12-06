@@ -12,6 +12,13 @@ export default function CandidatePage() {
   const candidateId = session?.userId ?? '';
   const [idemKey] = useState(() => `exam-fee-${candidateId}-${Date.now()}`);
 
+  const existingFeeQuery = useQuery({
+    queryKey: ['exam-fee', candidateId],
+    queryFn: () => paymentsApi.getApplicantExamFeeStatus(candidateId),
+    enabled: Boolean(candidateId),
+    staleTime: 10_000,
+  });
+
   const payMutation = useMutation({
     mutationFn: () => paymentsApi.startExamFee(candidateId, idemKey),
   });
@@ -25,7 +32,9 @@ export default function CandidatePage() {
   });
 
   const currentPaymentStatus =
-    paymentStatusQuery.data?.payment.status ?? payMutation.data?.payment.status;
+    existingFeeQuery.data?.payment?.status ??
+    paymentStatusQuery.data?.payment.status ??
+    payMutation.data?.payment.status;
 
   usePolling(currentPaymentStatus === 'INITIATED', 1500, () => {
     void paymentStatusQuery.refetch();
@@ -49,20 +58,25 @@ export default function CandidatePage() {
     retry: false,
   });
 
+  const isPaid = currentPaymentStatus === 'SUCCESS';
+
   return (
     <div>
       <h2>Candidate Portal ({candidateId})</h2>
 
       <section className="card">
         <h3>1. Exam Fee Payment (Rs 500)</h3>
-        <button
-          type="button"
-          className="btn"
-          disabled={payMutation.isPending}
-          onClick={() => payMutation.mutate()}
-        >
-          {payMutation.isPending ? 'Processing...' : 'Pay Exam Fee'}
-        </button>
+        {existingFeeQuery.isLoading && <Skeleton />}
+        {!isPaid && !existingFeeQuery.isLoading && (
+          <button
+            type="button"
+            className="btn"
+            disabled={payMutation.isPending}
+            onClick={() => payMutation.mutate()}
+          >
+            {payMutation.isPending ? 'Processing...' : 'Pay Exam Fee'}
+          </button>
+        )}
         {currentPaymentStatus && (
           <p>
             Payment Status: <StatusBadge status={currentPaymentStatus} />

@@ -271,6 +271,10 @@ export class PaymentsService {
     return payment;
   }
 
+  async getExamFeeStatusForApplicant(applicantId: string): Promise<PaymentRecord | null> {
+    return this.repo.withTransaction((tx) => this.repo.findSuccessfulExamFee(tx, applicantId));
+  }
+
   async fileObjection(params: {
     applicantId: string;
     questionId: string;

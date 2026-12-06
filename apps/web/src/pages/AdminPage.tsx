@@ -6,7 +6,7 @@ import { VirtualList } from '../components/VirtualList.js';
 import { useDebounce } from '../hooks/index.js';
 
 export default function AdminPage() {
-  const [centreId, setCentreId] = useState('');
+  const [centreId, setCentreId] = useState('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 200);
 
@@ -29,6 +29,9 @@ export default function AdminPage() {
 
   const cancelMutation = useMutation({
     mutationFn: () => allocationApi.cancelCentre(centreId),
+    onSuccess: () => {
+      void candidatesQuery.refetch();
+    },
   });
 
   const demoCentres = useMemo(
@@ -80,15 +83,21 @@ export default function AdminPage() {
       </section>
 
       <section className="card">
-        <h3>Cancel Centre (Scenario 3)</h3>
-        <FormField id="cancel-centre-id" label="Centre UUID">
-          <input
+        <h3>Cancel Centre &amp; Reallocate Affected (Scenario 3)</h3>
+        <FormField id="cancel-centre-id" label="Select Active Centre">
+          <select
             id="cancel-centre-id"
             value={centreId}
             onChange={(e) => setCentreId(e.target.value)}
-            placeholder="Enter centre UUID"
-            style={{ padding: '0.4rem', width: '100%', boxSizing: 'border-box' }}
-          />
+            style={{ padding: '0.4rem', width: '100%' }}
+          >
+            <option value="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa">
+              C0001 — Saptagiri Govt College (DIST-01)
+            </option>
+            <option value="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb">
+              C0002 — Saptagiri Polytechnic (DIST-02)
+            </option>
+          </select>
         </FormField>
         <button
           type="button"

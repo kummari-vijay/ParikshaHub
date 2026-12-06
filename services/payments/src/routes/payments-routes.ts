@@ -40,6 +40,7 @@ export function createPaymentsRouter(
    *     summary: Query payment status
    */
   router.get('/api/v1/payments/:paymentId/status', controller.paymentStatus);
+  router.get('/api/v1/payments/applicant/:applicantId/exam-fee', controller.applicantExamFeeStatus);
 
   /**
    * @openapi

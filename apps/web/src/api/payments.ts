@@ -28,4 +28,11 @@ export const paymentsApi = {
       `/api/v1/payments/${paymentId}/status`,
     );
   },
+
+  getApplicantExamFeeStatus(applicantId: string) {
+    return apiRequest<{ payment: PaymentSummary | null }>(
+      'payments',
+      `/api/v1/payments/applicant/${applicantId}/exam-fee`,
+    );
+  },
 };

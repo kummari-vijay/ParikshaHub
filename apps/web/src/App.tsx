@@ -51,10 +51,18 @@ function Layout({ children }: { children: ReactNode }) {
           <small style={{ color: '#6b7280' }}>Saptagiri State Recruitment Board</small>
         </div>
         <nav aria-label="Primary" style={{ display: 'flex', gap: '0.75rem', alignItems: 'center' }}>
-          <Link to="/candidate">Candidate</Link>
-          <Link to="/admin">Admin</Link>
-          <Link to="/review-queue">Review Queue</Link>
-          <Link to="/department">Department</Link>
+          {!session && (
+            <>
+              <Link to="/login?role=CANDIDATE">Candidate</Link>
+              <Link to="/login?role=ADMIN">Admin</Link>
+              <Link to="/login?role=SCAN_HUB">Review Queue</Link>
+              <Link to="/login?role=DEPARTMENT">Department</Link>
+            </>
+          )}
+          {session?.role === 'CANDIDATE' && <Link to="/candidate">Candidate Portal</Link>}
+          {session?.role === 'ADMIN' && <Link to="/admin">Admin Console</Link>}
+          {session?.role === 'SCAN_HUB' && <Link to="/review-queue">Review Queue</Link>}
+          {session?.role === 'DEPARTMENT' && <Link to="/department">Department</Link>}
           {session ? (
             <button type="button" className="btn btn-secondary" onClick={logout}>
               Logout ({session.role})
