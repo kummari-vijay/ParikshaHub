@@ -13,7 +13,7 @@ scenario:
 	docker compose run --rm --no-deps -e SCORING_SERVICE_URL=http://scoring-service:3003 scoring-service pnpm scenario -- --scenario $(or $(SCENARIO),hello) --seed $(or $(SEED),123)
 
 load:
-	@echo "Load test will be added in Stage 10"
+	docker compose run --rm --no-deps -e SCORING_SERVICE_URL=http://scoring-service:3003 scoring-service pnpm load
 
 logs:
 	docker compose logs -f --tail=100
