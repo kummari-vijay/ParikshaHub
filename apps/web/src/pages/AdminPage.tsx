@@ -6,7 +6,7 @@ import { VirtualList } from '../components/VirtualList.js';
 import { useDebounce } from '../hooks/index.js';
 
 export default function AdminPage() {
-  const [centreId, setCentreId] = useState('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+  const [selectedCentreId, setSelectedCentreId] = useState('');
   const [search, setSearch] = useState('');
   const debouncedSearch = useDebounce(search, 200);
 
@@ -16,10 +16,24 @@ export default function AdminPage() {
     staleTime: 5_000,
   });
 
+  const centresQuery = useQuery({
+    queryKey: ['admin-centres'],
+    queryFn: () => allocationApi.listCentres(),
+    staleTime: 5_000,
+  });
+
+  const activeCentres = useMemo(
+    () => (centresQuery.data?.items ?? []).filter((c) => c.active),
+    [centresQuery.data],
+  );
+
+  const effectiveCentreId = selectedCentreId || activeCentres[0]?.id || '';
+
   const allocMutation = useMutation({
     mutationFn: () => allocationApi.runAllocation(2000),
     onSuccess: () => {
       void candidatesQuery.refetch();
+      void centresQuery.refetch();
     },
   });
 
@@ -28,21 +42,22 @@ export default function AdminPage() {
   });
 
   const cancelMutation = useMutation({
-    mutationFn: () => allocationApi.cancelCentre(centreId),
+    mutationFn: () => allocationApi.cancelCentre(effectiveCentreId),
     onSuccess: () => {
+      setSelectedCentreId('');
       void candidatesQuery.refetch();
+      void centresQuery.refetch();
     },
   });
 
-  const demoCentres = useMemo(
+  const filteredCentres = useMemo(
     () =>
-      Array.from({ length: 450 }, (_, i) => ({
-        id: `centre-${i + 1}`,
-        code: `C${String(i + 1).padStart(4, '0')}`,
-        district: `DIST-${String((i % 30) + 1).padStart(2, '0')}`,
-        status: 'ACTIVE',
-      })).filter((c) => c.code.toLowerCase().includes(debouncedSearch.toLowerCase())),
-    [debouncedSearch],
+      (centresQuery.data?.items ?? []).filter(
+        (c) =>
+          c.code.toLowerCase().includes(debouncedSearch.toLowerCase()) ||
+          c.district.toLowerCase().includes(debouncedSearch.toLowerCase()),
+      ),
+    [centresQuery.data, debouncedSearch],
   );
 
   return (
@@ -87,25 +102,24 @@ export default function AdminPage() {
         <FormField id="cancel-centre-id" label="Select Active Centre">
           <select
             id="cancel-centre-id"
-            value={centreId}
-            onChange={(e) => setCentreId(e.target.value)}
+            value={effectiveCentreId}
+            onChange={(e) => setSelectedCentreId(e.target.value)}
             style={{ padding: '0.4rem', width: '100%' }}
           >
-            <option value="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa">
-              C0001 — Saptagiri Govt College (DIST-01)
-            </option>
-            <option value="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb">
-              C0002 — Saptagiri Polytechnic (DIST-02)
-            </option>
+            {activeCentres.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.code} — {c.name} ({c.district}, {c.seats_taken}/{c.capacity} seats)
+              </option>
+            ))}
           </select>
         </FormField>
         <button
           type="button"
           className="btn"
-          disabled={!centreId || cancelMutation.isPending}
+          disabled={!effectiveCentreId || cancelMutation.isPending}
           onClick={() => cancelMutation.mutate()}
         >
-          Cancel &amp; Reallocate Affected
+          {cancelMutation.isPending ? 'Cancelling...' : 'Cancel & Reallocate Affected'}
         </button>
         {cancelMutation.data && (
           <p>
@@ -143,24 +157,25 @@ export default function AdminPage() {
       </section>
 
       <section className="card">
-        <h3>Exam Centres (450 Virtualized)</h3>
-        <FormField id="centre-search" label="Filter by Centre Code">
+        <h3>Exam Centres ({filteredCentres.length})</h3>
+        <FormField id="centre-search" label="Filter by Centre Code or District">
           <input
             id="centre-search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="e.g. C001"
+            placeholder="e.g. C0001 or DIST-02"
             style={{ padding: '0.4rem', width: '100%', boxSizing: 'border-box' }}
           />
         </FormField>
         <VirtualList
-          items={demoCentres}
+          height={200}
+          items={filteredCentres}
           renderItem={(c) => (
             <div style={{ display: 'flex', justifyContent: 'space-between' }}>
               <span>
-                <strong>{c.code}</strong> ({c.district})
+                <strong>{c.code}</strong> — {c.name} ({c.district}, {c.seats_taken}/{c.capacity})
               </span>
-              <StatusBadge status={c.status} />
+              <StatusBadge status={c.active ? 'ACTIVE' : 'CANCELLED'} />
             </div>
           )}
         />

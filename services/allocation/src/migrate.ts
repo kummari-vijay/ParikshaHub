@@ -22,19 +22,25 @@ async function main(): Promise<void> {
   await pool.query(IDEMPOTENCY_TABLE_DDL);
   await pool.query(migrationSql);
 
-  // Demo centres, shifts, and candidates for end-to-end UI flow
+  // Demo centres, shifts, and candidates across multiple districts for end-to-end UI flow
   await pool.query(
     `INSERT INTO centres (id, code, name, district, active)
      VALUES
        ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'C0001', 'Saptagiri Govt College', 'DIST-01', TRUE),
-       ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'C0002', 'Saptagiri Polytechnic', 'DIST-02', TRUE)
+       ('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'C0002', 'Saptagiri Polytechnic', 'DIST-02', TRUE),
+       ('cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'C0003', 'Saptagiri Science Institute', 'DIST-03', TRUE),
+       ('dddddddd-dddd-4ddd-8ddd-dddddddddddd', 'C0004', 'Saptagiri Engineering College', 'DIST-04', TRUE),
+       ('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 'C0005', 'Saptagiri Arts College', 'DIST-05', TRUE)
      ON CONFLICT (id) DO NOTHING;`,
   );
   await pool.query(
     `INSERT INTO centre_shifts (id, centre_id, shift_number, capacity, ground_floor_capacity, scribe_capacity)
      VALUES
        ('11111111-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 1, 200, 30, 10),
-       ('22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 1, 200, 30, 10)
+       ('22222222-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 1, 200, 30, 10),
+       ('33333333-cccc-4ccc-8ccc-cccccccccccc', 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 1, 200, 30, 10),
+       ('44444444-dddd-4ddd-8ddd-dddddddddddd', 'dddddddd-dddd-4ddd-8ddd-dddddddddddd', 1, 200, 30, 10),
+       ('55555555-eeee-4eee-8eee-eeeeeeeeeeee', 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee', 1, 200, 30, 10)
      ON CONFLICT (centre_id, shift_number) DO NOTHING;`,
   );
   await pool.query(

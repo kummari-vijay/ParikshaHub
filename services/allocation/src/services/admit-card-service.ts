@@ -145,7 +145,12 @@ export class AdmitCardService {
       }
 
       for (const info of chunk) {
-        const res = await this.generateFromInfo(info, 1, params.traceId);
+        const latest = await this.repo.withTransaction((tx) =>
+          this.repo.findLatestCard(tx, info.candidate_id),
+        );
+        const targetVersion =
+          latest && latest.status === 'INVALID' ? latest.version + 1 : (latest?.version ?? 1);
+        const res = await this.generateFromInfo(info, targetVersion, params.traceId);
         processed += 1;
         if (res.created) created += 1;
         await this.cache.set('admit:bulk:cursor', info.candidate_id, 3600);

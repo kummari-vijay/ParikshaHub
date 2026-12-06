@@ -252,4 +252,35 @@ export class AllocationRepository {
       items: itemsRes.rows,
     };
   }
+
+  async listCentres(tx: SqlExecutor): Promise<
+    Array<{
+      id: string;
+      code: string;
+      name: string;
+      district: string;
+      active: boolean;
+      capacity: number;
+      seats_taken: number;
+    }>
+  > {
+    const res = await tx.query<{
+      id: string;
+      code: string;
+      name: string;
+      district: string;
+      active: boolean;
+      capacity: number;
+      seats_taken: number;
+    }>(
+      `SELECT c.id, c.code, c.name, c.district, c.active,
+              COALESCE(SUM(cs.capacity), 0)::int AS capacity,
+              COALESCE(SUM(cs.seats_taken), 0)::int AS seats_taken
+       FROM centres c
+       LEFT JOIN centre_shifts cs ON cs.centre_id = c.id
+       GROUP BY c.id
+       ORDER BY c.district ASC, c.code ASC`,
+    );
+    return res.rows;
+  }
 }

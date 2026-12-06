@@ -11,6 +11,7 @@ export function createAllocationRouter(controller: AllocationController): Router
    *     summary: Run deterministic chunked centre allocation
    */
   router.get('/api/v1/candidates', controller.listCandidates);
+  router.get('/api/v1/centres', controller.listCentres);
   router.post('/api/v1/allocations/run', controller.runAllocation);
 
   /**

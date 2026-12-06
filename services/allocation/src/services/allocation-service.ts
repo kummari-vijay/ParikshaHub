@@ -242,4 +242,8 @@ export class AllocationService {
   async listCandidatesSummary() {
     return this.repo.withTransaction((tx) => this.repo.listCandidatesSummary(tx));
   }
+
+  async listCentres() {
+    return this.repo.withTransaction((tx) => this.repo.listCentres(tx));
+  }
 }

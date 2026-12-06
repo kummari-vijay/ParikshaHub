@@ -10,12 +10,26 @@ export interface CandidateSummaryItem {
   seat_number: number | null;
 }
 
+export interface CentreSummaryItem {
+  id: string;
+  code: string;
+  name: string;
+  district: string;
+  active: boolean;
+  capacity: number;
+  seats_taken: number;
+}
+
 export const allocationApi = {
   listCandidates() {
     return apiRequest<{ total: number; allocated: number; items: CandidateSummaryItem[] }>(
       'allocation',
       '/api/v1/candidates',
     );
+  },
+
+  listCentres() {
+    return apiRequest<{ items: CentreSummaryItem[] }>('allocation', '/api/v1/centres');
   },
 
   runAllocation(chunkSize = 2000) {
