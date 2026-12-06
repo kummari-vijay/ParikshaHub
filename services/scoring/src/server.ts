@@ -17,6 +17,10 @@ import { ScanIngestService } from './services/scan-ingest-service.js';
 import { S3ScanObjectStorage, type ScanObjectStorage } from './services/scan-storage.js';
 import { ScanIngestController } from './controllers/scan-ingest-controller.js';
 import { createScanIngestRouter } from './routes/scan-ingest-routes.js';
+import { ScoringRepository } from './repositories/scoring-repository.js';
+import { ScoringService } from './services/scoring-service.js';
+import { ScoringController } from './controllers/scoring-controller.js';
+import { createScoringRouter } from './routes/scoring-routes.js';
 
 const SERVICE_NAME = 'scoring-service';
 const PORT = Number(process.env['SCORING_PORT'] ?? 3003);
@@ -33,6 +37,7 @@ export interface ScoringAppDeps {
 export function createApp(deps: ScoringAppDeps = {}): {
   app: Express;
   scanIngestService: ScanIngestService;
+  scoringService: ScoringService;
 } {
   const clock = deps.clock ?? new SystemClock();
   const executor = deps.db ?? db;
@@ -41,6 +46,10 @@ export function createApp(deps: ScoringAppDeps = {}): {
   const scanRepo = new ScanIngestRepository(executor);
   const scanIngestService = new ScanIngestService(scanRepo, storage, clock, logger);
   const scanController = new ScanIngestController(scanIngestService);
+
+  const scoringRepo = new ScoringRepository(executor);
+  const scoringService = new ScoringService(scoringRepo, clock, logger);
+  const scoringController = new ScoringController(scoringService);
 
   const app = express();
   app.use(express.json({ limit: '10mb' }));
@@ -80,8 +89,9 @@ export function createApp(deps: ScoringAppDeps = {}): {
   });
 
   app.use(createScanIngestRouter(scanController));
+  app.use(createScoringRouter(scoringController));
   app.use(errorHandler);
-  return { app, scanIngestService };
+  return { app, scanIngestService, scoringService };
 }
 
 const isMain = process.argv[1]?.endsWith('server.js') || process.argv[1]?.endsWith('server.ts');
