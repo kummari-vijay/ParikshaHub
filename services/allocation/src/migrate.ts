@@ -1,22 +1,28 @@
-import { createLogger } from '@parikshahub/shared';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createLogger,
+  OUTBOX_TABLE_DDL,
+  INBOX_TABLE_DDL,
+  IDEMPOTENCY_TABLE_DDL,
+} from '@parikshahub/shared';
 import { pool } from './db.js';
 
 const logger = createLogger('allocation-migrate');
 
 async function main(): Promise<void> {
-  logger.info('Running allocation-service migrations and demo seed');
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS _stage1_boot (
-      id SERIAL PRIMARY KEY,
-      service TEXT NOT NULL UNIQUE,
-      booted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
-  await pool.query(
-    `INSERT INTO _stage1_boot (service) VALUES ('allocation-service')
-     ON CONFLICT (service) DO UPDATE SET booted_at = NOW();`,
-  );
-  logger.info('allocation-service migration and seed complete');
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const sqlPath = path.join(dir, 'migrations', '0001_init.sql');
+  const migrationSql = await fs.readFile(sqlPath, 'utf8');
+
+  logger.info('Running allocation-service migrations');
+  await pool.query(OUTBOX_TABLE_DDL);
+  await pool.query(INBOX_TABLE_DDL);
+  await pool.query(IDEMPOTENCY_TABLE_DDL);
+  await pool.query(migrationSql);
+
+  logger.info('allocation-service migration complete');
   await pool.end();
 }
 
