@@ -48,8 +48,23 @@ export default defineConfig({
     port: 5173,
     host: '0.0.0.0',
     proxy: {
+      '/svc/payments': {
+        target: process.env['VITE_PROXY_PAYMENTS'] ?? 'http://localhost:3001',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/svc\/payments/, ''),
+      },
+      '/svc/allocation': {
+        target: process.env['VITE_PROXY_ALLOCATION'] ?? 'http://localhost:3002',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/svc\/allocation/, ''),
+      },
+      '/svc/scoring': {
+        target: process.env['VITE_PROXY_SCORING'] ?? 'http://localhost:3003',
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/svc\/scoring/, ''),
+      },
       '/api': {
-        target: process.env['VITE_API_URL'] ?? 'http://localhost:3003',
+        target: process.env['VITE_PROXY_SCORING'] ?? 'http://localhost:3003',
         changeOrigin: true,
       },
     },
