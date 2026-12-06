@@ -5,7 +5,10 @@ function healthPlugin(): Plugin {
   const attach = (middlewares: {
     use: (
       path: string,
-      handler: (req: unknown, res: { setHeader: (k: string, v: string) => void; end: (b: string) => void }) => void,
+      handler: (
+        req: unknown,
+        res: { setHeader: (k: string, v: string) => void; end: (b: string) => void },
+      ) => void,
     ) => void;
   }) => {
     middlewares.use('/health', (_req, res) => {
@@ -31,6 +34,16 @@ function healthPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), healthPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'query-vendor': ['@tanstack/react-query', '@tanstack/react-virtual'],
+        },
+      },
+    },
+  },
   server: {
     port: 5173,
     host: '0.0.0.0',
