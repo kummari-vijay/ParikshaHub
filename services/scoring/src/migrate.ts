@@ -1,22 +1,32 @@
-import { createLogger } from '@parikshahub/shared';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import {
+  createLogger,
+  OUTBOX_TABLE_DDL,
+  INBOX_TABLE_DDL,
+  IDEMPOTENCY_TABLE_DDL,
+} from '@parikshahub/shared';
 import { pool } from './db.js';
 
 const logger = createLogger('scoring-migrate');
 
 async function main(): Promise<void> {
-  logger.info('Running scoring-service migrations and demo seed');
-  await pool.query(`
-    CREATE TABLE IF NOT EXISTS _stage1_boot (
-      id SERIAL PRIMARY KEY,
-      service TEXT NOT NULL UNIQUE,
-      booted_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    );
-  `);
-  await pool.query(
-    `INSERT INTO _stage1_boot (service) VALUES ('scoring-service')
-     ON CONFLICT (service) DO UPDATE SET booted_at = NOW();`,
-  );
-  logger.info('scoring-service migration and seed complete');
+  const dir = path.dirname(fileURLToPath(import.meta.url));
+  const sqlDir = path.join(dir, 'migrations');
+  const files = (await fs.readdir(sqlDir)).filter((f) => f.endsWith('.sql')).sort();
+
+  logger.info({ files }, 'Running scoring-service migrations');
+  await pool.query(OUTBOX_TABLE_DDL);
+  await pool.query(INBOX_TABLE_DDL);
+  await pool.query(IDEMPOTENCY_TABLE_DDL);
+
+  for (const file of files) {
+    const sql = await fs.readFile(path.join(sqlDir, file), 'utf8');
+    await pool.query(sql);
+  }
+
+  logger.info('scoring-service migration complete');
   await pool.end();
 }
 

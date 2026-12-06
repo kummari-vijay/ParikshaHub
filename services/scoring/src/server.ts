@@ -1,13 +1,22 @@
 import express, { type Express } from 'express';
 import {
+  SystemClock,
   TRACE_HEADER,
   createHealthRouter,
   createLogger,
   errorHandler,
   registerGracefulShutdown,
   traceMiddleware,
+  type Clock,
+  type SqlExecutor,
+  type TransactionRunner,
 } from '@parikshahub/shared';
-import { checkDbReady, pool } from './db.js';
+import { checkDbReady, db, pool } from './db.js';
+import { ScanIngestRepository } from './repositories/scan-ingest-repository.js';
+import { ScanIngestService } from './services/scan-ingest-service.js';
+import { S3ScanObjectStorage, type ScanObjectStorage } from './services/scan-storage.js';
+import { ScanIngestController } from './controllers/scan-ingest-controller.js';
+import { createScanIngestRouter } from './routes/scan-ingest-routes.js';
 
 const SERVICE_NAME = 'scoring-service';
 const PORT = Number(process.env['SCORING_PORT'] ?? 3003);
@@ -15,9 +24,26 @@ const PAYMENTS_URL = process.env['PAYMENTS_SERVICE_URL'] ?? 'http://payments-ser
 const ALLOCATION_URL = process.env['ALLOCATION_SERVICE_URL'] ?? 'http://allocation-service:3002';
 const logger = createLogger(SERVICE_NAME);
 
-export function createApp(): Express {
+export interface ScoringAppDeps {
+  db?: SqlExecutor & TransactionRunner;
+  storage?: ScanObjectStorage;
+  clock?: Clock;
+}
+
+export function createApp(deps: ScoringAppDeps = {}): {
+  app: Express;
+  scanIngestService: ScanIngestService;
+} {
+  const clock = deps.clock ?? new SystemClock();
+  const executor = deps.db ?? db;
+  const storage = deps.storage ?? new S3ScanObjectStorage();
+
+  const scanRepo = new ScanIngestRepository(executor);
+  const scanIngestService = new ScanIngestService(scanRepo, storage, clock, logger);
+  const scanController = new ScanIngestController(scanIngestService);
+
   const app = express();
-  app.use(express.json());
+  app.use(express.json({ limit: '10mb' }));
   app.use(traceMiddleware);
 
   app.use(createHealthRouter(SERVICE_NAME, checkDbReady));
@@ -53,13 +79,14 @@ export function createApp(): Express {
     }
   });
 
+  app.use(createScanIngestRouter(scanController));
   app.use(errorHandler);
-  return app;
+  return { app, scanIngestService };
 }
 
 const isMain = process.argv[1]?.endsWith('server.js') || process.argv[1]?.endsWith('server.ts');
 if (isMain) {
-  const app = createApp();
+  const { app } = createApp();
   const server = app.listen(PORT, () => {
     logger.info({ port: PORT }, `${SERVICE_NAME} listening`);
   });

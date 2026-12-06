@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node -e \"require('fs').cpSync('src/migrations','dist/migrations',{recursive:true})\"",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "start": "node dist/server.js",
     "migrate": "node dist/migrate.js",
@@ -14,9 +14,12 @@
     "dev": "tsx watch src/server.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.700.0",
     "@parikshahub/shared": "workspace:*",
+    "bullmq": "^5.30.0",
     "drizzle-orm": "^0.36.4",
     "express": "^4.21.1",
+    "ioredis": "^5.4.2",
     "pg": "^8.13.1",
     "zod": "^3.23.8"
   },
