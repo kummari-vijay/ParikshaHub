@@ -1,19 +1,14 @@
-import { useState } from 'react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { scoringApi } from '../api/scoring.js';
-import { StatusBadge } from '../components/Primitives.js';
+import { Skeleton, StatusBadge } from '../components/Primitives.js';
 import { VirtualList } from '../components/VirtualList.js';
 
-interface ReviewItem {
-  sheetId: string;
-  candidateId: string;
-  status: 'PENDING' | 'RESOLVED';
-}
-
 export default function ReviewQueuePage() {
-  const [items, setItems] = useState<ReviewItem[]>([
-    { sheetId: '00000000-0000-4000-8000-000000000099', candidateId: 'cand-99', status: 'PENDING' },
-  ]);
+  const queueQuery = useQuery({
+    queryKey: ['review-queue'],
+    queryFn: () => scoringApi.listReviewQueue(),
+    staleTime: 5_000,
+  });
 
   const resolveMutation = useMutation({
     mutationFn: (sheetId: string) =>
@@ -21,39 +16,47 @@ export default function ReviewQueuePage() {
         sheetId,
         Array.from({ length: 150 }, () => 'A'),
       ),
-    onSuccess: (res) => {
-      setItems((prev) =>
-        prev.map((it) => (it.sheetId === res.sheetId ? { ...it, status: 'RESOLVED' } : it)),
-      );
+    onSuccess: () => {
+      void queueQuery.refetch();
     },
   });
+
+  const items = queueQuery.data?.items ?? [];
 
   return (
     <section className="card">
       <h2>Unreadable Sheets Human Review Queue</h2>
-      <VirtualList
-        items={items}
-        renderItem={(item) => (
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>
-              Sheet <code>{item.sheetId}</code> ({item.candidateId})
-            </span>
-            <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-              <StatusBadge status={item.status} />
-              {item.status === 'PENDING' && (
-                <button
-                  type="button"
-                  className="btn"
-                  disabled={resolveMutation.isPending}
-                  onClick={() => resolveMutation.mutate(item.sheetId)}
-                >
-                  Mark Resolved
-                </button>
-              )}
+      {queueQuery.isLoading && <Skeleton height={80} />}
+      {queueQuery.error && (
+        <p role="alert" style={{ color: '#b91c1c' }}>
+          {queueQuery.error.message}
+        </p>
+      )}
+      {!queueQuery.isLoading && (
+        <VirtualList
+          items={items}
+          renderItem={(item) => (
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span>
+                Sheet <code>{item.sheet_id}</code> ({item.candidate_id})
+              </span>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                <StatusBadge status={item.status} />
+                {item.status === 'PENDING' && (
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={resolveMutation.isPending}
+                    onClick={() => resolveMutation.mutate(item.sheet_id)}
+                  >
+                    Mark Resolved
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-      />
+          )}
+        />
+      )}
     </section>
   );
 }

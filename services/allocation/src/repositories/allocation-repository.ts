@@ -210,4 +210,77 @@ export class AllocationRepository {
     );
     return res.rows;
   }
+
+  async listCandidatesSummary(tx: SqlExecutor): Promise<{
+    total: number;
+    allocated: number;
+    items: Array<{
+      id: string;
+      pref_district_1: string;
+      needs_ground_floor: boolean;
+      needs_scribe: boolean;
+      fee_confirmed: boolean;
+      allocation_status: string | null;
+      seat_number: number | null;
+    }>;
+  }> {
+    const countRes = await tx.query<{ total: number; allocated: number }>(
+      `SELECT COUNT(c.id)::int AS total,
+              COUNT(a.id)::int AS allocated
+       FROM candidates c
+       LEFT JOIN allocations a ON a.candidate_id = c.id AND a.status = 'ALLOCATED'`,
+    );
+    const itemsRes = await tx.query<{
+      id: string;
+      pref_district_1: string;
+      needs_ground_floor: boolean;
+      needs_scribe: boolean;
+      fee_confirmed: boolean;
+      allocation_status: string | null;
+      seat_number: number | null;
+    }>(
+      `SELECT c.id, c.pref_district_1, c.needs_ground_floor, c.needs_scribe, c.fee_confirmed,
+              a.status AS allocation_status, a.seat_number
+       FROM candidates c
+       LEFT JOIN allocations a ON a.candidate_id = c.id AND a.status = 'ALLOCATED'
+       ORDER BY c.applied_at ASC, c.id ASC
+       LIMIT 200`,
+    );
+    return {
+      total: Number(countRes.rows[0]?.total ?? 0),
+      allocated: Number(countRes.rows[0]?.allocated ?? 0),
+      items: itemsRes.rows,
+    };
+  }
+
+  async listCentres(tx: SqlExecutor): Promise<
+    Array<{
+      id: string;
+      code: string;
+      name: string;
+      district: string;
+      active: boolean;
+      capacity: number;
+      seats_taken: number;
+    }>
+  > {
+    const res = await tx.query<{
+      id: string;
+      code: string;
+      name: string;
+      district: string;
+      active: boolean;
+      capacity: number;
+      seats_taken: number;
+    }>(
+      `SELECT c.id, c.code, c.name, c.district, c.active,
+              COALESCE(SUM(cs.capacity), 0)::int AS capacity,
+              COALESCE(SUM(cs.seats_taken), 0)::int AS seats_taken
+       FROM centres c
+       LEFT JOIN centre_shifts cs ON cs.centre_id = c.id
+       GROUP BY c.id
+       ORDER BY c.district ASC, c.code ASC`,
+    );
+    return res.rows;
+  }
 }

@@ -231,4 +231,25 @@ export class ScanIngestRepository {
     );
     return Number(res.rows[0]?.count ?? 0);
   }
+
+  async listReviewQueue(tx: SqlExecutor): Promise<
+    Array<{
+      sheet_id: string;
+      candidate_id: string;
+      status: 'PENDING' | 'RESOLVED';
+    }>
+  > {
+    const res = await tx.query<{
+      sheet_id: string;
+      candidate_id: string;
+      status: 'PENDING' | 'RESOLVED';
+    }>(
+      `SELECT q.sheet_id, s.candidate_id, q.status
+       FROM human_review_queue q
+       JOIN sheets s ON s.id = q.sheet_id
+       ORDER BY q.created_at DESC
+       LIMIT 100`,
+    );
+    return res.rows;
+  }
 }

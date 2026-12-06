@@ -289,4 +289,8 @@ export class ScanIngestService {
       return { sheetId: updated.id, status: updated.status };
     });
   }
+
+  async listReviewQueue() {
+    return this.repo.withTransaction((tx) => this.repo.listReviewQueue(tx));
+  }
 }

@@ -16,6 +16,12 @@ export const scoringApi = {
     );
   },
 
+  listReviewQueue() {
+    return apiRequest<{
+      items: Array<{ sheet_id: string; candidate_id: string; status: 'PENDING' | 'RESOLVED' }>;
+    }>('scoring', '/api/v1/scans/review');
+  },
+
   resolveUnreadableSheet(sheetId: string, answers: Array<string | null>) {
     return apiRequest<{ sheetId: string; status: string }>(
       'scoring',
