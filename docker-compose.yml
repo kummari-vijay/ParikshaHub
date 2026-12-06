@@ -344,6 +344,10 @@ services:
         condition: service_healthy
       scoring-service:
         condition: service_healthy
+    environment:
+      VITE_PROXY_PAYMENTS: http://payments-service:3001
+      VITE_PROXY_ALLOCATION: http://allocation-service:3002
+      VITE_PROXY_SCORING: http://scoring-service:3003
     ports:
       - "5173:5173"
     healthcheck:

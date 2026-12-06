@@ -1,9 +1,9 @@
 export type ServiceName = 'payments' | 'allocation' | 'scoring';
 
 const SERVICE_BASE_URLS: Record<ServiceName, string> = {
-  payments: import.meta.env['VITE_PAYMENTS_URL'] ?? 'http://localhost:3001',
-  allocation: import.meta.env['VITE_ALLOCATION_URL'] ?? 'http://localhost:3002',
-  scoring: import.meta.env['VITE_SCORING_URL'] ?? 'http://localhost:3003',
+  payments: import.meta.env['VITE_PAYMENTS_URL'] ?? '/svc/payments',
+  allocation: import.meta.env['VITE_ALLOCATION_URL'] ?? '/svc/allocation',
+  scoring: import.meta.env['VITE_SCORING_URL'] ?? '/svc/scoring',
 };
 
 export class ApiError extends Error {
