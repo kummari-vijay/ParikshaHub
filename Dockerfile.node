@@ -19,7 +19,6 @@ COPY packages/ packages/
 COPY services/ services/
 COPY simulators/ simulators/
 COPY scenarios/ scenarios/
-COPY scripts/ scripts/
 COPY tests/ tests/
 
 RUN pnpm --filter @parikshahub/shared build && \
