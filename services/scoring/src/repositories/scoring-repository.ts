@@ -162,7 +162,7 @@ export class ScoringRepository {
 
   async fetchScoresForKeyVersion(tx: SqlExecutor, keyVersion: number): Promise<SheetScoreRow[]> {
     const res = await tx.query<SheetScoreRow>(
-      `SELECT * FROM sheet_scores WHERE key_version = $1`,
+      `SELECT id, sheet_id, candidate_id, shift_number, raw_marks FROM sheet_scores WHERE key_version = $1`,
       [keyVersion],
     );
     return res.rows;

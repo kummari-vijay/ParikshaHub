@@ -24,6 +24,13 @@ CREATE TABLE IF NOT EXISTS sheet_scores (
   UNIQUE (sheet_id, key_version)
 );
 
+CREATE INDEX IF NOT EXISTS idx_sheets_readable_shift_id
+  ON sheets (shift_number, id ASC)
+  WHERE status = 'READABLE';
+
+CREATE INDEX IF NOT EXISTS idx_sheet_scores_key_version
+  ON sheet_scores (key_version);
+
 CREATE TABLE IF NOT EXISTS normalisation_runs (
   id UUID PRIMARY KEY,
   version INTEGER NOT NULL UNIQUE,

@@ -47,6 +47,10 @@ CREATE TABLE IF NOT EXISTS allocations (
   UNIQUE (centre_shift_id, seat_number)
 );
 
+CREATE INDEX IF NOT EXISTS idx_allocations_centre_shift_active
+  ON allocations (centre_shift_id)
+  WHERE status = 'ALLOCATED';
+
 CREATE TABLE IF NOT EXISTS allocation_runs (
   id UUID PRIMARY KEY,
   status TEXT NOT NULL CHECK (status IN ('RUNNING', 'COMPLETED')),

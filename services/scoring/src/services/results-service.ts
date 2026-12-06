@@ -55,6 +55,8 @@ export class ResultsService {
     const nowIso = this.clock.now().toISOString();
 
     const result = await this.db.withTransaction(async (tx) => {
+      // Serialize concurrent publish calls to prevent duplicate revision numbers
+      await tx.query(`SELECT pg_advisory_xact_lock(9001)`);
       const pendingReview = await tx.query<{ count: string | number }>(
         `SELECT COUNT(*)::int AS count FROM human_review_queue WHERE status = 'PENDING'`,
       );
