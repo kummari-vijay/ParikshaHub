@@ -16,6 +16,21 @@ export default function CandidatePage() {
     mutationFn: () => paymentsApi.startExamFee(candidateId, idemKey),
   });
 
+  const paymentId = payMutation.data?.payment.id;
+  const paymentStatusQuery = useQuery({
+    queryKey: ['payment-status', paymentId],
+    queryFn: () => paymentsApi.getStatus(paymentId!),
+    enabled: Boolean(paymentId),
+    staleTime: 0,
+  });
+
+  const currentPaymentStatus =
+    paymentStatusQuery.data?.payment.status ?? payMutation.data?.payment.status;
+
+  usePolling(currentPaymentStatus === 'INITIATED', 1500, () => {
+    void paymentStatusQuery.refetch();
+  });
+
   const admitStatusQuery = useQuery({
     queryKey: ['admit-status', candidateId],
     queryFn: () => allocationApi.getAdmitCardStatus(candidateId),
@@ -48,9 +63,9 @@ export default function CandidatePage() {
         >
           {payMutation.isPending ? 'Processing...' : 'Pay Exam Fee'}
         </button>
-        {payMutation.data && (
+        {currentPaymentStatus && (
           <p>
-            Payment Status: <StatusBadge status={payMutation.data.payment.status} />
+            Payment Status: <StatusBadge status={currentPaymentStatus} />
           </p>
         )}
         {payMutation.error && (
