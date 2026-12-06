@@ -19,3 +19,21 @@ export function traceMiddleware(req: Request, res: Response, next: NextFunction)
   res.setHeader(TRACE_HEADER, traceId);
   next();
 }
+
+export function getTraceHeaders(traceId: string): Record<string, string> {
+  return { [TRACE_HEADER]: traceId };
+}
+
+export function attachTraceToJobData<T extends Record<string, unknown>>(
+  data: T,
+  traceId: string,
+): T & { traceId: string } {
+  return { ...data, traceId };
+}
+
+export function extractTraceIdFromJob(
+  data: Record<string, unknown> | null | undefined,
+): string {
+  const raw = data?.['traceId'];
+  return typeof raw === 'string' && raw.trim().length > 0 ? raw : crypto.randomUUID();
+}

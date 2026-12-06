@@ -8,3 +8,7 @@ export const createLogger = (service: string) =>
   });
 
 export type Logger = ReturnType<typeof createLogger>;
+
+export function withTrace(logger: Logger, traceId: string): Logger {
+  return logger.child({ traceId });
+}

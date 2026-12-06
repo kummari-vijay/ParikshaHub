@@ -4,3 +4,6 @@ export * from './trace.js';
 export * from './errors.js';
 export * from './events.js';
 export * from './http.js';
+export * from './outbox.js';
+export * from './inbox.js';
+export * from './idempotency.js';
