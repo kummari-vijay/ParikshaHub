@@ -9,6 +9,14 @@ export const allocationApi = {
     );
   },
 
+  runBulkAdmitCards(chunkSize = 1000) {
+    return apiRequest<{ processed: number; created: number; completed: boolean }>(
+      'allocation',
+      '/api/v1/admit-cards/bulk',
+      { method: 'POST', body: { chunkSize } },
+    );
+  },
+
   cancelCentre(centreId: string) {
     return apiRequest<{
       cancelledCentreId: string;

@@ -14,6 +14,10 @@ export default function AdminPage() {
     mutationFn: () => allocationApi.runAllocation(2000),
   });
 
+  const bulkAdmitMutation = useMutation({
+    mutationFn: () => allocationApi.runBulkAdmitCards(1000),
+  });
+
   const cancelMutation = useMutation({
     mutationFn: () => allocationApi.cancelCentre(centreId),
   });
@@ -34,18 +38,34 @@ export default function AdminPage() {
       <h2>Board Admin Console</h2>
 
       <section className="card">
-        <h3>Centre Allocation</h3>
-        <button
-          type="button"
-          className="btn"
-          disabled={allocMutation.isPending}
-          onClick={() => allocMutation.mutate()}
-        >
-          {allocMutation.isPending ? 'Running...' : 'Run Deterministic Allocation'}
-        </button>
+        <h3>Centre Allocation &amp; Admit Cards</h3>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn"
+            disabled={allocMutation.isPending}
+            onClick={() => allocMutation.mutate()}
+          >
+            {allocMutation.isPending ? 'Running...' : 'Run Deterministic Allocation'}
+          </button>
+          <button
+            type="button"
+            className="btn"
+            disabled={bulkAdmitMutation.isPending}
+            onClick={() => bulkAdmitMutation.mutate()}
+          >
+            {bulkAdmitMutation.isPending ? 'Generating...' : 'Generate Bulk Admit Cards'}
+          </button>
+        </div>
         {allocMutation.data && (
           <p>
             Allocated: {allocMutation.data.allocated} | Unallocated: {allocMutation.data.unallocated}
+          </p>
+        )}
+        {bulkAdmitMutation.data && (
+          <p>
+            Admit Cards Processed: {bulkAdmitMutation.data.processed} (Created:{' '}
+            {bulkAdmitMutation.data.created})
           </p>
         )}
       </section>
