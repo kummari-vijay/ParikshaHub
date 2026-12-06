@@ -71,4 +71,13 @@ export class ScanIngestController {
       next(err);
     }
   };
+
+  listReviewQueue = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const items = await this.service.listReviewQueue();
+      res.status(200).json({ items });
+    } catch (err) {
+      next(err);
+    }
+  };
 }

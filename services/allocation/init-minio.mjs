@@ -1,3 +1,4 @@
+/* global process, fetch, setTimeout, console */
 import { S3Client, CreateBucketCommand, HeadBucketCommand } from '@aws-sdk/client-s3';
 
 const endpoint = process.env['MINIO_ENDPOINT'] ?? 'http://minio:9000';
