@@ -1,0 +1,153 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub API
+  version: 0.1.0
+  description: Public and Department endpoints across payments-service, allocation-service, and scoring-service.
+paths:
+  /api/v1/payments/start:
+    post:
+      summary: Start exam fee payment (Rs 500 or Rs 0 if waived)
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          schema: { type: string }
+      responses:
+        '200': { description: Waived payment immediately succeeded }
+        '202': { description: Payment initiated at gateway }
+  /api/v1/payments/callback:
+    post:
+      summary: Payment gateway callback (idempotent)
+      responses:
+        '200': { description: Callback processed or safely ignored }
+  /api/v1/payments/{paymentId}/status:
+    get:
+      summary: Get payment status
+      parameters:
+        - in: path
+          name: paymentId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Payment record }
+  /api/v1/objections:
+    post:
+      summary: File question objection (Rs 100 fee)
+      responses:
+        '201': { description: Objection filed }
+  /api/v1/objections/{objectionId}/uphold:
+    post:
+      summary: Uphold objection and issue single refund
+      parameters:
+        - in: path
+          name: objectionId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Refund issued or already issued }
+  /api/v1/allocations/run:
+    post:
+      summary: Run deterministic chunked centre allocation
+      responses:
+        '200': { description: Allocation summary }
+  /api/v1/centres/{centreId}/cancel:
+    post:
+      summary: Cancel centre and reallocate affected candidates
+      parameters:
+        - in: path
+          name: centreId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Cancellation and reallocation summary }
+  /api/v1/admit-cards/{candidateId}/status:
+    get:
+      summary: Get admit card generation status
+      parameters:
+        - in: path
+          name: candidateId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Status and version }
+  /api/v1/admit-cards/{candidateId}/download:
+    get:
+      summary: Get short-lived pre-signed MinIO download URL
+      parameters:
+        - in: path
+          name: candidateId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Pre-signed URL }
+  /api/v1/admit-cards/verify:
+    get:
+      summary: Public QR verification (returns validity only, no PII)
+      parameters:
+        - in: query
+          name: token
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Valid admit card }
+        '400': { description: Invalid, replaced, or withdrawn }
+  /api/v1/scans/uploads/init:
+    post:
+      summary: Initialize or resume chunked scan batch upload
+      responses:
+        '200': { description: Batch already ingested }
+        '201': { description: Upload session created or resumed }
+  /api/v1/scans/uploads/{uploadId}/chunks/{chunkIndex}:
+    put:
+      summary: Upload a verified SHA-256 chunk
+      parameters:
+        - in: path
+          name: uploadId
+          required: true
+          schema: { type: string, format: uuid }
+        - in: path
+          name: chunkIndex
+          required: true
+          schema: { type: integer }
+      responses:
+        '200': { description: Chunk stored }
+  /api/v1/scans/uploads/{uploadId}/complete:
+    post:
+      summary: Finalize upload and ingest readable/unreadable/corrupt sheets
+      parameters:
+        - in: path
+          name: uploadId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Ingestion summary }
+  /api/v1/results/publish:
+    post:
+      summary: Publish immutable results read model (gated by Clock & review queue)
+      responses:
+        '200': { description: Published revision }
+  /api/v1/results/{candidateId}:
+    get:
+      summary: Lookup candidate result and revision history
+      parameters:
+        - in: path
+          name: candidateId
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200': { description: Result document and revision history }
+        '403': { description: Forbidden for other candidates }
+  /api/v1/department/{departmentId}/notify:
+    post:
+      summary: Department webhook receiving HMAC-signed selection/revision notifications
+      parameters:
+        - in: path
+          name: departmentId
+          required: true
+          schema: { type: string }
+        - in: header
+          name: x-pariksha-signature
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Accepted }
+        '401': { description: Invalid HMAC signature }
